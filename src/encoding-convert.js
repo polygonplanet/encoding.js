@@ -291,7 +291,7 @@ function EUCJPToJIS(data) {
   var index = 0;
   var len = data && data.length;
   var i = 0;
-  var b;
+  var b, b2;
   var results = createBuffer(8, len * 4 + 5);
   var n = 0;
 
@@ -306,13 +306,28 @@ function EUCJPToJIS(data) {
   for (; i < len; i++) {
     b = data[i];
     if (b === 0x8E) {
+      b2 = data[++i];
+      if (!(b2 >= 0xA1 && b2 <= 0xDF)) {
+        // Invalid trail byte. An ASCII byte is converted as the next character.
+        if (b2 < 0x80) {
+          i--;
+        }
+        if (index !== 0) {
+          index = 0;
+          results[n++] = esc[0];
+          results[n++] = esc[1];
+          results[n++] = esc[2];
+        }
+        results[n++] = config.FALLBACK_CHARACTER;
+        continue;
+      }
       if (index !== 2) {
         index = 2;
         results[n++] = esc[6];
         results[n++] = esc[7];
         results[n++] = esc[8];
       }
-      results[n++] = data[++i] - 0x80 & 0xFF;
+      results[n++] = b2 - 0x80 & 0xFF;
     } else if (b === 0x8F) {
       if (index !== 3) {
         index = 3;
@@ -395,7 +410,16 @@ function EUCJPToSJIS(data) {
       results[n++] = b1 & 0xFF;
       results[n++] = b2 & 0xFF;
     } else if (b1 === 0x8E) {
-      results[n++] = data[++i] & 0xFF;
+      b2 = data[++i];
+      if (!(b2 >= 0xA1 && b2 <= 0xDF)) {
+        // Invalid trail byte. An ASCII byte is converted as the next character.
+        if (b2 < 0x80) {
+          i--;
+        }
+        results[n++] = config.FALLBACK_CHARACTER;
+        continue;
+      }
+      results[n++] = b2;
     } else {
       results[n++] = b1 & 0xFF;
     }
@@ -502,7 +526,16 @@ function EUCJPToUTF8(data) {
   for (; i < len; i++) {
     b = data[i];
     if (b === 0x8E) {
-      b2 = data[++i] - 0x40;
+      b2 = data[++i];
+      if (!(b2 >= 0xA1 && b2 <= 0xDF)) {
+        // Invalid trail byte. An ASCII byte is converted as the next character.
+        if (b2 < 0x80) {
+          i--;
+        }
+        results[n++] = config.FALLBACK_CHARACTER;
+        continue;
+      }
+      b2 -= 0x40;
       u2 = 0xBC | ((b2 >> 6) & 0x03);
       u3 = 0x80 | (b2 & 0x3F);
 

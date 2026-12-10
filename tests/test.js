@@ -1293,6 +1293,37 @@ describe('encoding', function() {
       var unicode = encoding.convert(validSjisCode, { to: 'unicode', from: 'sjis' });
       assert.deepEqual(unicode, [0xD7]);
     });
+
+    it('EUC-JP invalid trail byte after 0x8E', function() {
+      // Halfwidth Katakana uses 0xA1 - 0xDF as the trail byte.
+      // An invalid ASCII trail byte is converted as the next character.
+      var tests = [
+        { eucjp: [0x8E, 0xA1, 0x8E, 0xDF], expected: '\uFF61\uFF9F' },
+        { eucjp: [0x8E, 0x41], expected: '?A' },
+        { eucjp: [0x8E, 0x0A, 0x41], expected: '?\nA' },
+        { eucjp: [0x8E, 0xA0, 0x41], expected: '?A' },
+        { eucjp: [0x8E, 0xE0, 0x41], expected: '?A' },
+        { eucjp: [0x8E, 0x7F], expected: '?\x7F' },
+        { eucjp: [0x8E, 0x80, 0x41], expected: '?A' },
+        { eucjp: [0xA4, 0xA2, 0x8E, 0x41], expected: '\u3042?A' },
+        { eucjp: [0x8E], expected: '?' }
+      ];
+
+      tests.forEach(function(test) {
+        var decoded = encoding.convert(test.eucjp, { to: 'unicode', from: 'euc-jp', type: 'string' });
+        assert.equal(decoded, test.expected);
+
+        ['SJIS', 'JIS'].forEach(function(to) {
+          var converted = encoding.convert(test.eucjp, to, 'EUCJP');
+          decoded = encoding.convert(converted, { to: 'unicode', from: to, type: 'string' });
+          assert.equal(decoded, test.expected);
+        });
+      });
+
+      // The fallback character is written in ASCII mode.
+      var jis = encoding.convert([0xA4, 0xA2, 0x8E, 0x41, 0x8E, 0x80, 0x41], 'JIS', 'EUCJP');
+      assert.deepEqual(jis, [0x1B, 0x24, 0x42, 0x24, 0x22, 0x1B, 0x28, 0x42, 0x3F, 0x41, 0x3F, 0x41]);
+    });
   });
 
   describe('urlEncode/urlDecode', function() {
