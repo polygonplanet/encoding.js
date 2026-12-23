@@ -1198,6 +1198,35 @@ describe('encoding', function() {
       assert.deepEqual(res, ibmExtUnicode);
     });
 
+    it('EUC-JP and JIS to SJIS', function() {
+      var sjis = encoding.convert(ibmExtUnicode, 'SJIS', 'UNICODE');
+
+      ['EUCJP', 'JIS'].forEach(function(encodingName) {
+        var encoded = encoding.convert(ibmExtUnicode, encodingName, 'UNICODE');
+        assert.deepEqual(encoding.convert(encoded, 'SJIS', encodingName), sjis);
+      });
+
+      // '草彅剛', the second character is in JIS X 0212 and in the IBM extended characters
+      var expected = [0x91, 0x90, 0xED, 0x4B, 0x8D, 0x84];
+      var eucjp = [0xC1, 0xF0, 0x8F, 0xBC, 0xF4, 0xB9, 0xE4];
+      var jis = [
+        0x1B, 0x24, 0x42, 0x41, 0x70,
+        0x1B, 0x24, 0x28, 0x44, 0x3C, 0x74,
+        0x1B, 0x24, 0x42, 0x39, 0x64,
+        0x1B, 0x28, 0x42
+      ];
+      assert.deepEqual(encoding.convert(eucjp, 'SJIS', 'EUCJP'), expected);
+      assert.deepEqual(encoding.convert(jis, 'SJIS', 'JIS'), expected);
+    });
+
+    it('JIS X 0212 character that SJIS does not have', function() {
+      // U+4E02 (JIS X 0212 0x3021) followed by 'A'
+      var eucjp = [0x8F, 0xB0, 0xA1, 0x41];
+      var jis = [0x1B, 0x24, 0x28, 0x44, 0x30, 0x21, 0x1B, 0x28, 0x42, 0x41];
+      assert.deepEqual(encoding.convert(eucjp, 'SJIS', 'EUCJP'), [0x3F, 0x41]);
+      assert.deepEqual(encoding.convert(jis, 'SJIS', 'JIS'), [0x3F, 0x41]);
+    });
+
     describe('convert CP932 NEC duplicate codes', function() {
       var cp932NECDuplicateMap = require('./cp932-nec-duplicate-map');
 
