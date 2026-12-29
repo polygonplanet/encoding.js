@@ -167,7 +167,11 @@ function SJISToJIS(data) {
       results[n++] = b1 - 0x80 & 0xFF;
     } else if (b1 >= 0x80) {
       b2 = data[++i];
-      if (b2 === 0x7F) {
+      if (!(b2 >= 0x40 && b2 <= 0xFC) || b2 === 0x7F) {
+        // Invalid trail byte. An ASCII byte below 0x40 is converted as the next character.
+        if (b2 < 0x40) {
+          i--;
+        }
         if (index !== 0) {
           index = 0;
           results[n++] = esc[0];
@@ -251,7 +255,11 @@ function SJISToEUCJP(data) {
       results[n++] = b1;
     } else if (b1 >= 0x81) {
       b2 = data[++i];
-      if (b2 === 0x7F) {
+      if (!(b2 >= 0x40 && b2 <= 0xFC) || b2 === 0x7F) {
+        // Invalid trail byte. An ASCII byte below 0x40 is converted as the next character.
+        if (b2 < 0x40) {
+          i--;
+        }
         results[n++] = config.FALLBACK_CHARACTER;
         continue;
       }
@@ -475,7 +483,11 @@ function SJISToUTF8(data) {
       results[n++] = u3 & 0xFF;
     } else if (b >= 0x80) {
       b2 = data[++i];
-      if (b2 === 0x7F) {
+      if (!(b2 >= 0x40 && b2 <= 0xFC) || b2 === 0x7F) {
+        // Invalid trail byte. An ASCII byte below 0x40 is converted as the next character.
+        if (b2 < 0x40) {
+          i--;
+        }
         results[n++] = config.FALLBACK_CHARACTER;
         continue;
       }
