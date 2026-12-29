@@ -8,10 +8,12 @@ var sjisExt = require('./sjis-ext');
  * JIS to SJIS
  */
 function JISToSJIS(data) {
+  EncodingTable.initConversionTables();
+
   var index = 0;
   var i = 0;
   var len = data && data.length;
-  var b1, b2;
+  var b1, b2, jis;
   var results = createBuffer(8, len);
   var n = 0;
 
@@ -37,9 +39,20 @@ function JISToSJIS(data) {
       }
     }
 
-    if (index === 1) {
+    if (index === 1 || index === 3) {
       b1 = data[i];
       b2 = data[++i];
+      if (index === 3) {
+        jis = remapJISX0212ToCP932(b1, b2);
+        if (!jis) {
+          // Shift_JIS cannot represent this JIS X 0212:1990 character.
+          results[n++] = config.FALLBACK_CHARACTER;
+          continue;
+        }
+        b1 = jis >> 8;
+        b2 = jis & 0xFF;
+      }
+
       if (b1 & 0x01) {
         b1 >>= 1;
         if (b1 < 0x2F) {
@@ -65,9 +78,6 @@ function JISToSJIS(data) {
       results[n++] = b2 & 0xFF;
     } else if (index === 2) {
       results[n++] = data[i] + 0x80 & 0xFF;
-    } else if (index === 3) {
-      // Shift_JIS cannot convert JIS X 0212:1990.
-      results[n++] = config.FALLBACK_CHARACTER;
     } else {
       results[n++] = data[i] & 0xFF;
     }
@@ -372,19 +382,31 @@ exports.EUCJPToJIS = EUCJPToJIS;
  * EUCJP to SJIS
  */
 function EUCJPToSJIS(data) {
+  EncodingTable.initConversionTables();
+
   var len = data && data.length;
   var i = 0;
-  var b1, b2;
+  var b1, b2, jis;
   var results = createBuffer(8, len + 1);
   var n = 0;
 
   for (; i < len; i++) {
     b1 = data[i];
     if (b1 === 0x8F) {
-      results[n++] = config.FALLBACK_CHARACTER;
-      i += 2;
+      jis = remapJISX0212ToCP932(data[++i] - 0x80, data[++i] - 0x80);
+      if (!jis) {
+        // Shift_JIS cannot represent this JIS X 0212:1990 character.
+        results[n++] = config.FALLBACK_CHARACTER;
+        continue;
+      }
+      // Convert the EUC-JP form of the code as the following 2-byte characters
+      b1 = (jis >> 8) + 0x80;
+      b2 = (jis & 0xFF) + 0x80;
     } else if (b1 > 0x8E) {
       b2 = data[++i];
+    }
+
+    if (b1 > 0x8E) {
       if (b1 & 0x01) {
         b1 >>= 1;
         if (b1 < 0x6F) {
@@ -1760,6 +1782,16 @@ function UTF16LEToSJIS(data, options) {
   return UTF8ToSJIS(UTF16LEToUTF8(data), options);
 }
 exports.UTF16LEToSJIS = UTF16LEToSJIS;
+
+/**
+ * Remaps a JIS X 0212 code to the row 13 / 89-92 code (NEC special characters and
+ * NEC-selected IBM extended characters) that CP932 uses for the same character.
+ * Returns undefined if CP932 does not have the character.
+ */
+function remapJISX0212ToCP932(b1, b2) {
+  var utf8 = EncodingTable.JISX0212_TO_UTF8_TABLE[(b1 << 8) + b2];
+  return EncodingTable.UTF8_TO_JIS_TABLE[utf8];
+}
 
 function canUseCreateBuffer(fallbackOption) {
   return !fallbackOption || fallbackOption === 'ignore' || fallbackOption === 'error';
